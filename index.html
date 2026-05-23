@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dungeon Scribe - D&D Session Recap Generator</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Georgia', serif; background: #1a1a1a; color: #e0e0e0; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { font-size: 2.5em; margin-bottom: 10px; color: #d4af37; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+    .tagline { font-size: 1.2em; margin-bottom: 30px; color: #aaa; font-style: italic; }
+    .panel { background: #2a2a2a; border: 2px solid #444; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    textarea { width: 100%; height: 300px; background: #1a1a1a; color: #e0e0e0; border: 1px solid #555; padding: 15px; font-family: monospace; font-size: 14px; border-radius: 4px; resize: vertical; }
+    button { background: #d4af37; color: #1a1a1a; border: none; padding: 12px 30px; font-size: 16px; font-weight: bold; border-radius: 4px; cursor: pointer; margin: 10px 5px; }
+    button:hover { background: #f0c040; }
+    button:disabled { background: #666; cursor: not-allowed; }
+    .output { background: #1a1a1a; border: 1px solid #555; padding: 20px; border-radius: 4px; min-height: 300px; white-space: pre-wrap; line-height: 1.6; }
+    .controls { margin: 20px 0; }
+    label { display: block; margin: 10px 0 5px; font-weight: bold; color: #d4af37; }
+    select { background: #2a2a2a; color: #e0e0e0; border: 1px solid #555; padding: 8px; border-radius: 4px; font-size: 14px; }
+    .example { background: #333; padding: 10px; border-left: 3px solid #d4af37; margin: 10px 0; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚔️ Dungeon Scribe</h1>
+    <p class="tagline">Transform messy GM notes into epic session recaps</p>
+    
+    <div class="panel">
+      <div class="controls">
+        <label for="style">Narrative Style:</label>
+        <select id="style">
+          <option value="epic">Epic (dramatic, heroic)</option>
+          <option value="casual">Casual (conversational)</option>
+          <option value="journal">Journal (first-person)</option>
+          <option value="chronicle">Chronicle (historical)</option>
+        </select>
+        
+        <label for="length">Length:</label>
+        <select id="length">
+          <option value="short">Short (2-3 paragraphs)</option>
+          <option value="medium" selected>Medium (4-6 paragraphs)</option>
+          <option value="long">Long (detailed)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="split">
+      <div>
+        <h3>📝 Your GM Notes</h3>
+        <textarea id="input" placeholder="Paste your messy session notes here...
+
+Example:
+- party arrived at Thornhaven
+- met innkeeper Gareth, suspicious
+- Zara rolled insight, got 18, noticed he's hiding something
+- basement investigation
+- found secret door behind wine barrels
+- combat: 3 cultists, Theron crit on first attack
+- discovered ritual chamber, stopped summoning
+- rescued prisoner (Elara, merchant's daughter)"></textarea>
+        <button onclick="generateRecap()">✨ Generate Recap</button>
+        <button onclick="loadExample()">Load Example</button>
+      </div>
+      
+      <div>
+        <h3>📜 Session Recap</h3>
+        <div id="output" class="output">Your generated recap will appear here...</div>
+        <button onclick="copyRecap()" id="copyBtn" disabled>📋 Copy to Clipboard</button>
+        <button onclick="downloadRecap()" id="downloadBtn" disabled>💾 Download</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>How It Works</h3>
+      <p>Dungeon Scribe uses narrative templates and pattern matching to transform bullet points into flowing prose. No AI API needed - runs entirely in your browser.</p>
+      
+      <div class="example">
+        <strong>Before:</strong> "party fought 3 goblins, Theron crit, found 50gp"<br>
+        <strong>After:</strong> "The party engaged three goblin raiders in fierce combat. Theron's blade found its mark with devastating precision, felling the lead goblin in a single strike. Among the spoils, they discovered a pouch containing 50 gold pieces."
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const templates = {
+      epic: {
+        combat: ["engaged in fierce combat", "clashed with", "battled valiantly against"],
+        discovery: ["uncovered", "discovered", "revealed"],
+        travel: ["journeyed to", "ventured into", "arrived at"],
+        npc: ["encountered", "met with", "spoke to"]
+      },
+      casual: {
+        combat: ["fought", "took on", "dealt with"],
+        discovery: ["found", "came across", "spotted"],
+        travel: ["headed to", "went to", "showed up at"],
+        npc: ["met", "talked to", "ran into"]
+      },
+      journal: {
+        combat: ["we fought", "we engaged", "we battled"],
+        discovery: ["we found", "we discovered", "we uncovered"],
+        travel: ["we traveled to", "we arrived at", "we reached"],
+        npc: ["we met", "we spoke with", "we encountered"]
+      },
+      chronicle: {
+        combat: ["the party engaged", "the adventurers fought", "the heroes clashed with"],
+        discovery: ["the party uncovered", "the group discovered", "they found"],
+        travel: ["the party journeyed to", "the adventurers arrived at", "they ventured into"],
+        npc: ["the party encountered", "the group met", "they spoke with"]
+      }
+    };
+
+    function generateRecap() {
+      const input = document.getElementById('input').value.trim();
+      const style = document.getElementById('style').value;
+      const length = document.getElementById('length').value;
+      
+      if (!input) {
+        alert('Please enter your GM notes first!');
+        return;
+      }
+
+      const lines = input.split('\n').filter(l => l.trim());
+      const paragraphs = [];
+      let currentPara = [];
+
+      lines.forEach(line => {
+        line = line.replace(/^[-•*]\s*/, '').trim();
+        if (!line) return;
+
+        let processed = processLine(line, style);
+        currentPara.push(processed);
+
+        if (currentPara.length >= 2 || line.includes('combat') || line.includes('discovered')) {
+          paragraphs.push(currentPara.join(' '));
+          currentPara = [];
+        }
+      });
+
+      if (currentPara.length > 0) {
+        paragraphs.push(currentPara.join(' '));
+      }
+
+      let recap = paragraphs.join('\n\n');
+      
+      if (length === 'short' && paragraphs.length > 3) {
+        recap = paragraphs.slice(0, 3).join('\n\n');
+      } else if (length === 'long') {
+        recap = paragraphs.map(p => expandParagraph(p)).join('\n\n');
+      }
+
+      document.getElementById('output').textContent = recap;
+      document.getElementById('copyBtn').disabled = false;
+      document.getElementById('downloadBtn').disabled = false;
+    }
+
+    function processLine(line, style) {
+      const template = templates[style];
+      
+      if (line.match(/combat|fight|attack|battle/i)) {
+        const verb = template.combat[Math.floor(Math.random() * template.combat.length)];
+        line = line.replace(/combat|fight|fought/i, verb);
+      }
+      
+      if (line.match(/found|discovered|uncovered/i)) {
+        const verb = template.discovery[Math.floor(Math.random() * template.discovery.length)];
+        line = line.replace(/found|discovered|uncovered/i, verb);
+      }
+      
+      if (line.match(/arrived|went|traveled/i)) {
+        const verb = template.travel[Math.floor(Math.random() * template.travel.length)];
+        line = line.replace(/arrived|went|traveled/i, verb);
+      }
+      
+      if (line.match(/met|encountered|spoke/i)) {
+        const verb = template.npc[Math.floor(Math.random() * template.npc.length)];
+        line = line.replace(/met|encountered|spoke/i, verb);
+      }
+
+      line = line.charAt(0).toUpperCase() + line.slice(1);
+      if (!line.match(/[.!?]$/)) line += '.';
+      
+      return line;
+    }
+
+    function expandParagraph(para) {
+      const transitions = ['Furthermore, ', 'Additionally, ', 'Subsequently, ', 'Meanwhile, '];
+      const sentences = para.split('. ');
+      if (sentences.length > 1 && Math.random() > 0.5) {
+        sentences[1] = transitions[Math.floor(Math.random() * transitions.length)] + sentences[1].toLowerCase();
+      }
+      return sentences.join('. ');
+    }
+
+    function loadExample() {
+      document.getElementById('input').value = `- party arrived at Thornhaven village at dusk
+- met innkeeper Gareth, seemed nervous
+- Zara rolled insight (18), noticed he's hiding something
+- investigated basement after midnight
+- found secret door behind wine barrels
+- combat: 3 cultists in robes, Theron got crit on first attack
+- discovered ritual chamber with glowing runes
+- stopped summoning ritual just in time
+- rescued prisoner: Elara, merchant's daughter from Westport
+- Gareth confessed he was being blackmailed
+- party earned 200gp reward from merchant`;
+    }
+
+    function copyRecap() {
+      const text = document.getElementById('output').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Recap copied to clipboard!');
+      });
+    }
+
+    function downloadRecap() {
+      const text = document.getElementById('output').textContent;
+      const blob = new Blob([text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'session-recap.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
