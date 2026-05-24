@@ -91,3 +91,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 ## Acknowledgments
 
 Built for game masters everywhere who love their campaigns but struggle with recap writing.
+<!-- v1 -->
